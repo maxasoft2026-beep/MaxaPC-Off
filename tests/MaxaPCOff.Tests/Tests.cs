@@ -178,6 +178,9 @@ public class OtherTests
         Assert.Single(w.Sample(s)); Assert.Null(err);
     }
 
+    [Fact] public void Windows_allows_turning_off() => Assert.True(Power.Allowed());
+    [Fact] public void Real_mode_is_the_default() => Assert.False(new Settings().Trial);
+
     [Fact] public void Nothing_is_turned_off_in_dry_run()
     {
         Environment.SetEnvironmentVariable("MAXAPCOFF_DRYRUN", "1");

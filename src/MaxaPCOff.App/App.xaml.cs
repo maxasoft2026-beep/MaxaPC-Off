@@ -31,6 +31,8 @@ public partial class App : Application
 
         Store = new Store(data ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MaxaPC-Off"));
         DispatcherUnhandledException += (_, x) => { Error(x.Exception.ToString()); x.Handled = true; };
+        SessionEnding += (_, _) => _exiting = true; // Windows is closing: never hold it back by hiding the window instead
+        if (!Power.Allowed()) Error("Windows does not allow this user to turn the computer off.");
         _watchers.Error = Error;
         Settings = Store.LoadSettings();
         if (Arg("--lang") is { } l) Settings.Language = l;

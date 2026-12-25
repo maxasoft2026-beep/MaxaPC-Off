@@ -24,6 +24,9 @@ public static class Power
         }
     }
 
+    /// <summary>Does Windows let this user turn the computer off? Only asks for the right, turns nothing off.</summary>
+    public static bool Allowed() { try { Privilege(); return true; } catch (Win32Exception) { return false; } }
+
     private static void Check(bool ok) { if (!ok) throw new Win32Exception(); }
 
     private static void Privilege()
