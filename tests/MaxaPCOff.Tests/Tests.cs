@@ -165,6 +165,17 @@ public class OtherTests
         d.Delete(true);
     }
 
+    [Fact] public void Links_to_other_folders_are_not_followed()
+    {
+        var d = Directory.CreateTempSubdirectory(); var other = Directory.CreateTempSubdirectory(); var p = d.CreateSubdirectory("project");
+        const string busy = """{"type":"user","message":{"content":"x"}}""";
+        File.WriteAllText(Path.Combine(p.FullName, "a.jsonl"), busy); File.WriteAllText(Path.Combine(other.FullName, "b.jsonl"), busy);
+        var link = Path.Combine(p.FullName, "memory");
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{other.FullName}\"") { CreateNoWindow = true })!.WaitForExit();
+        Assert.True(Directory.Exists(link)); Assert.Equal(1, ClaudeLog.BusySessions(d.FullName, DateTime.UtcNow));
+        Directory.Delete(link); d.Delete(true); other.Delete(true);
+    }
+
     [Fact] public void Damaged_settings_fall_back_and_are_kept_aside()
     {
         var d = Directory.CreateTempSubdirectory(); var st = new Store(d.FullName);

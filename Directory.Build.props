@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
     <Company>MaxaSoft</Company>
     <Product>MaxaPC-Off</Product>
     <Nullable>enable</Nullable>

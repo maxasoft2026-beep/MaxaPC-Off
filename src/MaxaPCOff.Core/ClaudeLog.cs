@@ -20,7 +20,9 @@ public static class ClaudeLog
     {
         if (!Directory.Exists(dir)) return 0;
         var n = 0;
-        var opt = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+        // Links to other folders are not followed: Windows may forbid them (a program started by an installer), and one such
+        // folder would end the whole check. Logs are never behind a link.
+        var opt = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
         foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*.jsonl", opt))
             try { if (nowUtc - f.LastWriteTimeUtc < Stale && IsBusy(ReadTail(f.FullName))) n++; }
             catch (IOException) { }
