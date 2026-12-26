@@ -148,7 +148,7 @@ public sealed class MainWindow : Window
         int[] ready = [30, 60, 120, 180, 300, 0];
         string Label(int m) => m == 0 ? Loc.T("unlimited") : m < 60 ? Loc.F("minutes", m) : Loc.F("hours", m / 60);
         var limit = Ui.Choice(ready.Select(m => (m, Label(m))), s.MaxWaitMinutes, m => { s.MaxWaitMinutes = m; _a.Changed(); Build(); });
-        var free = Ui.Number(s.MaxWaitMinutes == 0 ? 180 : s.MaxWaitMinutes, 1, 1440, m => { s.MaxWaitMinutes = m; _a.Changed(); Build(); });
+        var free = Ui.Number(s.MaxWaitMinutes == 0 ? 30 : s.MaxWaitMinutes, 1, 1440, m => { s.MaxWaitMinutes = m; _a.Changed(); Build(); });
         p.Children.Add(Ui.Card(Ui.Stack(Ui.Text(Loc.T("limit.t"), 16, bold: true), Ui.Text(Loc.T("limit.h"), 13, true, margin: new(0, 2, 0, 8)), limit,
             Ui.Row(Ui.Text(Loc.T("other"), 14, true, margin: new(0, 0, 10, 0)), free),
             Ui.Text(Loc.T("after.t"), 16, bold: true, margin: new(0, 14, 0, 8)), Ui.Choice(Enum.GetValues<AfterLimit>().Select(m => (m, Loc.T(m.ToString()))), s.AfterLimit, m => { s.AfterLimit = m; _a.Changed(); }))));

@@ -64,21 +64,25 @@ public class EngineTests
 
     [Fact] public void Waits_for_work_then_acts()
     {
-        Run(T(26, 1, 20)); Run(T(26, 2, 10), Busy); Assert.Equal(Phase.Waiting, e.Phase); Assert.Empty(acts);
+        s.MaxWaitMinutes = 180; Run(T(26, 1, 20)); Run(T(26, 2, 10), Busy); Assert.Equal(Phase.Waiting, e.Phase); Assert.Empty(acts);
         Run(T(26, 2, 20)); Assert.Single(acts); Assert.InRange(acts[0], T(26, 2, 11), T(26, 2, 12));
     }
 
     [Fact] public void Work_that_starts_again_in_the_last_minute_is_respected()
     {
-        Run(T(26, 1, 20)); Run(T(26, 2, 0), Busy); Run(now.AddSeconds(30)); Assert.Equal(Phase.Final, e.Phase);
+        s.MaxWaitMinutes = 180; Run(T(26, 1, 20)); Run(T(26, 2, 0), Busy); Run(now.AddSeconds(30)); Assert.Equal(Phase.Final, e.Phase);
         Run(T(26, 2, 30), Busy); Assert.Empty(acts); Assert.Equal(Phase.Waiting, e.Phase);
     }
 
-    [Theory, InlineData(60), InlineData(180)] public void Limit_chosen_by_user_acts(int minutes)
+    [Theory, InlineData(30), InlineData(60), InlineData(180)] public void Limit_chosen_by_user_acts(int minutes)
     {
         s.MaxWaitMinutes = minutes; Run(T(26, 12, 0), Busy);
         Assert.Single(acts); Assert.InRange(acts[0], T(26, 1, 24).AddMinutes(minutes), T(26, 1, 25).AddMinutes(minutes));
     }
+
+    [Fact] public void Default_limit_is_30_minutes() { Run(T(26, 1, 52), Busy); Assert.Empty(acts); Run(T(26, 1, 55), Busy); Assert.Single(acts); }
+
+    [Fact] public void When_done_has_no_limit() { Run(Start.AddMinutes(1)); e.StartNow(now, true); Run(T(26, 0, 30), Busy); Assert.Empty(acts); Assert.Null(e.WaitLimit); }
 
     [Fact] public void Limit_can_give_up_for_tonight()
     {
@@ -165,7 +169,7 @@ public class OtherTests
     {
         var d = Directory.CreateTempSubdirectory(); var st = new Store(d.FullName);
         st.Save(new Settings { Language = "bg", MaxWaitMinutes = 60 }); Assert.Equal(60, st.LoadSettings().MaxWaitMinutes);
-        File.WriteAllText(Path.Combine(d.FullName, "settings.json"), "{oops"); Assert.Equal(180, st.LoadSettings().MaxWaitMinutes);
+        File.WriteAllText(Path.Combine(d.FullName, "settings.json"), "{oops"); Assert.Equal(30, st.LoadSettings().MaxWaitMinutes);
         Assert.True(File.Exists(Path.Combine(d.FullName, "settings.json.damaged"))); d.Delete(true);
     }
 

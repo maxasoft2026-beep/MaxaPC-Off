@@ -1,4 +1,4 @@
-# Draws the MaxaPC-Off icon: a round red button, "M" with "off" below; sizes up to 32 px have only "M".
+# Draws the MaxaPC-Off icon (variant 2, chosen on 26.12.2026): red tile, power sign with "M" inside; up to 20 px only the power sign.
 # Run: powershell -ExecutionPolicy Bypass -File tools\make-icon.ps1
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -10,20 +10,18 @@ public static class OffIcon {
     using (var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb)) using (var g = Graphics.FromImage(bmp)) {
       g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.Clear(Color.Transparent);
       g.ScaleTransform(size / 100f, size / 100f);
-      bool small = size <= 32;
-      float r = small ? 5 : 9;
-      using (var b = new LinearGradientBrush(new RectangleF(0, 0, 100, 100), C(0x8A0F18), C(0x4A0008), 90f)) g.FillEllipse(b, 2, 2, 96, 96);
-      using (var b = new LinearGradientBrush(new RectangleF(0, 0, 100, 100), C(0xFF5A50), C(0xC80E1C), 90f)) g.FillEllipse(b, 2 + r, 2 + r, 96 - 2 * r, 96 - 2 * r);
-      using (var p = new Pen(Color.White, small ? 11f : 8f)) {
+      bool tiny = size <= 20, small = size <= 32; float m = small ? 5 : 7, t = small ? 1.3f : 1f; var box = new RectangleF(0, 0, 100, 100);
+      using (var b = new LinearGradientBrush(box, C(0x8A0F18), C(0x4A0008), 90f)) using (var o = Round(3, 94, 22)) g.FillPath(b, o);
+      using (var b = new LinearGradientBrush(box, C(0xFF5A50), C(0xC80E1C), 90f)) using (var o = Round(m, 100 - 2 * m, 19)) g.FillPath(b, o);
+      using (var p = new Pen(Color.White, tiny ? 12f : 7f * t)) {
         p.StartCap = p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round;
-        g.DrawLines(p, small ? new[] { P(28, 70), P(28, 32), P(50, 54), P(72, 32), P(72, 70) } : new[] { P(32, 57), P(32, 26), P(50, 44), P(68, 26), P(68, 57) });
-      }
-      if (!small) using (var path = new GraphicsPath()) using (var f = new FontFamily("Segoe UI")) using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) {
-        path.AddString("off", f, (int)FontStyle.Bold, 23, new PointF(50, 74), sf); g.FillPath(Brushes.White, path);
+        if (tiny) { g.DrawArc(p, 24, 28, 52, 52, -52, 284); g.DrawLine(p, 50, 20, 50, 50); }
+        else { g.DrawArc(p, 18, 18, 64, 64, -62, 304); g.DrawLine(p, 50, 12, 50, 30); g.DrawLines(p, new[] { P(37, 63), P(37, 42), P(50, 54), P(63, 42), P(63, 63) }); }
       }
       using (var ms = new MemoryStream()) { bmp.Save(ms, ImageFormat.Png); return ms.ToArray(); }
     }
   }
+  static GraphicsPath Round(float a, float w, float r) { var p = new GraphicsPath(); float d = 2 * r, e = a + w - d; p.AddArc(a, a, d, d, 180, 90); p.AddArc(e, a, d, d, 270, 90); p.AddArc(e, e, d, d, 0, 90); p.AddArc(a, e, d, d, 90, 90); p.CloseFigure(); return p; }
   static PointF P(float x, float y) { return new PointF(x, y); }
   public static void Ico(string path, int[] sizes) {
     using (var w = new BinaryWriter(File.Create(path))) {

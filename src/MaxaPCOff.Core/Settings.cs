@@ -44,7 +44,7 @@ public sealed class Settings
     public int WarnMinutes { get; set; } = 5;
     public int SnoozeMinutes { get; set; } = 30;
     /// <summary>0 = no limit.</summary>
-    public int MaxWaitMinutes { get; set; } = 180;
+    public int MaxWaitMinutes { get; set; } = 30;
     public AfterLimit AfterLimit { get; set; } = AfterLimit.ActAnyway;
     /// <summary>The work must be quiet for this long before it counts as finished.</summary>
     public int QuietMinutes { get; set; } = 3;

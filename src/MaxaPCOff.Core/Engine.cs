@@ -26,7 +26,8 @@ public sealed class Engine
     public bool IsManual => _manual is not null;
     public bool IsSnoozed => _manual is not null ? _manualSnooze is not null : _state.SnoozedTo is not null && _state.SnoozedTo == Due;
     public DateTime? FinalAt => _finalAt;
-    public DateTime? WaitLimit => _waitStart is { } w && Settings.MaxWaitMinutes > 0 ? w.AddMinutes(Settings.MaxWaitMinutes) : null;
+    /// <summary>"When the work is done" was chosen by hand, so it waits to the end, without a limit.</summary>
+    public DateTime? WaitLimit => _manual is null && _waitStart is { } w && Settings.MaxWaitMinutes > 0 ? w.AddMinutes(Settings.MaxWaitMinutes) : null;
     public DateTime? WaitStart => _waitStart;
 
     public event Action<string, string>? Logged;
