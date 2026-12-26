@@ -19,6 +19,8 @@ public partial class App : Application
     private readonly Watchers _watchers = new();
     private readonly QuietTracker _quiet = new();
     private Mutex? _single; private WF.NotifyIcon? _tray; private MainWindow? _main; private WarnWindow? _warn;
+    public Updater Updater { get; private set; } = null!;
+    private DateTime _nextUpdateCheck = DateTime.Now.AddMinutes(Random.Shared.Next(1, 10));
     private bool _sampling, _exiting; private DateTime _lastSample; private Phase _shownPhase; private string? _lastError;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -34,7 +36,9 @@ public partial class App : Application
         SessionEnding += (_, _) => _exiting = true; // Windows is closing: never hold it back by hiding the window instead
         if (!Power.Allowed()) Error("Windows does not allow this user to turn the computer off.");
         _watchers.Error = Error;
+        var firstStart = !Store.HasSettings;
         Settings = Store.LoadSettings();
+        if (firstStart) Settings.Language = Languages.For(System.Globalization.CultureInfo.CurrentUICulture);
         if (Arg("--lang") is { } l) Settings.Language = l;
         Settings.Repair(); Loc.Language = Settings.Language; Store.Save(Settings);
         var state = Store.LoadState();
@@ -42,6 +46,14 @@ public partial class App : Application
         Engine.Logged += (k, d) => { Store.Add(new(DateTime.Now, k, d)); _main?.HistoryChanged(); };
         Engine.StateChanged += () => Store.Save(state);
         Engine.Act += Act;
+
+        var version = typeof(App).Assembly.GetName().Version!;
+        // For testing the updates: only an address on this computer, and the file must still be signed by us.
+        var testUrl = Uri.TryCreate(Arg("--versions"), UriKind.Absolute, out var u) && u.IsLoopback ? u.ToString() : null;
+        Updater = new Updater(Path.Combine(Store.Dir, "update"), AppContext.BaseDirectory.TrimEnd('\\'), new Version(version.Major, version.Minor, version.Build), Error, testUrl);
+        if (testUrl is not null) _nextUpdateCheck = DateTime.Now;
+        _updates = data is null;
+        if (_updates) Updater.FindPending();
 
         CreateTray();
         _main = new MainWindow();
@@ -52,6 +64,7 @@ public partial class App : Application
         if (data is null)
         {
             var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\MaxaPC-Off.Show");
+            Updater.MarkStarted();
             new Thread(() => { while (true) { show.WaitOne(); Dispatcher.BeginInvoke(() => ShowMain()); } }) { IsBackground = true }.Start();
         }
         if (Arg("--shot") is { } shot)
@@ -71,6 +84,18 @@ public partial class App : Application
         Active.RemoveAll(a => !StillWatched(a));
         Engine.Tick(now, Active);
         Refresh();
+        if (_updates) Update(now);
+    }
+
+    private bool _updates;
+
+    /// <summary>Quietly, only while the window is closed and nothing is going to happen soon.</summary>
+    private void Update(DateTime now)
+    {
+        if (now > _nextUpdateCheck) { _nextUpdateCheck = now.AddHours(1); _ = Updater.CheckAsync(false); }
+        if (Updater.Ready is null || _main is { IsVisible: true } || Engine.IsManual || Engine.Phase is not (Phase.Idle or Phase.Off)) return;
+        if (Engine.Due is { } due && due - now < TimeSpan.FromMinutes(30)) return;
+        if (Updater.Apply()) Exit();
     }
 
     private bool StillWatched(string id) => id.StartsWith(Watchers.ProgramPrefix)
@@ -105,11 +130,11 @@ public partial class App : Application
     {
         if (Engine.Phase == Phase.Waiting) return Loc.F("waitingfor", Names(Active));
         if (Engine.Due is not { } d) return Loc.T(Settings.Enabled ? "noplan" : "offhint");
-        return Loc.F("until." + Settings.Action, DayName(d), d.ToString("HH:mm"));
+        return $"{Loc.T(Settings.Action.ToString())}: {DayName(d)}, {d:HH:mm}";
     }
 
-    public static string DayName(DateTime d) => (d.Date - DateTime.Today).Days switch { 0 => Loc.T("today"), 1 => Loc.T("tomorrow"), _ => Loc.T("d" + (int)d.DayOfWeek).ToLower() };
-    public static string Name(string id) => id.StartsWith(Watchers.ProgramPrefix) ? id[Watchers.ProgramPrefix.Length..] : Loc.T("w." + id);
+    public static string DayName(DateTime d) => (d.Date - DateTime.Today).Days switch { 0 => Loc.T("today"), 1 => Loc.T("tomorrow"), _ => Loc.Day(d.DayOfWeek) };
+    public static string Name(string id) => id.StartsWith(Watchers.ProgramPrefix) ? id[Watchers.ProgramPrefix.Length..] : id == Watchers.Claude ? "Claude Code" : Loc.T("w." + id);
     public static string Names(IEnumerable<string> ids) => string.Join(", ", ids.Select(Name));
 
     private void Act(PowerAction action)

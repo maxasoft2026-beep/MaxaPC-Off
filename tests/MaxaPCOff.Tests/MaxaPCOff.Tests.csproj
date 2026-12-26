@@ -5,5 +5,6 @@
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <ProjectReference Include="..\..\src\MaxaPCOff.Core\MaxaPCOff.Core.csproj" />
+    <None Include="..\..\src\MaxaPCOff.App\i18n\*.json" LinkBase="i18n" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

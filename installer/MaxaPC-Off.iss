@@ -26,25 +26,21 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 ShowLanguageDialog=yes
-LanguageDetectionMethod=none
+LanguageDetectionMethod=uilanguage
 CloseApplications=no
 SetupIconFile=..\src\MaxaPCOff.App\app.ico
 UninstallDisplayIcon={app}\MaxaPC-Off.exe
 UninstallDisplayName=MaxaPC-Off
+VersionInfoDescription=MaxaPC-Off Setup
+VersionInfoCopyright=© 2026 Ognyan Zdravkov (MaxaSoft), MIT
+#ifdef Sign
+SignTool=signer
+SignedUninstaller=yes
+#endif
 
 [Languages]
-Name: "en"; MessagesFile: "compiler:Default.isl"
-Name: "bg"; MessagesFile: "compiler:Languages\Bulgarian.isl"
-
-[CustomMessages]
-en.NeedDotNet=MaxaPC-Off needs the Microsoft .NET 10 Desktop Runtime (x64), which is missing on this computer.%n%nOpen the Microsoft download page? Install “.NET Desktop Runtime 10” (x64) and start this setup again.
-bg.NeedDotNet=MaxaPC-Off има нужда от Microsoft .NET 10 Desktop Runtime (x64), който липсва на този компютър.%n%nДа отворя ли страницата на Microsoft за изтегляне? Инсталирай „.NET Desktop Runtime 10“ (x64) и пусни тази инсталация отново.
-en.Autostart=Start with Windows, hidden by the clock
-bg.Autostart=Пускай с Windows, скрита до часовника
-en.StartApp=Open MaxaPC-Off
-bg.StartApp=Отвори MaxaPC-Off
-en.RemoveData=Also delete your settings and history?
-bg.RemoveData=Да изтрия ли и настройките и историята?
+; The language of Windows is chosen by itself; English when it is not one of these. The lines are made by build.mjs from src\MaxaPCOff.App\i18n.
+#include LangFile
 
 [Tasks]
 Name: "autostart"; Description: "{cm:Autostart}"; Check: IsNew
@@ -52,6 +48,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#DistDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+; Kept for going back if a later version does not start.
+Source: "{srcexe}"; DestDir: "{app}\update"; DestName: "MaxaPC-Off-Setup-{#AppVersion}.exe"; Flags: external ignoreversion
 
 [Icons]
 Name: "{autoprograms}\MaxaPC-Off"; Filename: "{app}\MaxaPC-Off.exe"
@@ -63,7 +62,9 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\MaxaPC-Off.exe"; Description: "{cm:StartApp}"; Flags: postinstall nowait skipifsilent
-Filename: "{app}\MaxaPC-Off.exe"; Parameters: "--tray"; Flags: nowait; Check: WizardSilent
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\update"
 
 [Code]
 var
@@ -108,11 +109,28 @@ end;
 
 // The language chosen here becomes the language of the program.
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  L, D: String;
+  R: TFindRec;
 begin
   if (CurStep = ssInstall) and not FileExists(DataDir + '\settings.json') then
   begin
+    L := ActiveLanguage;
+    StringChangeEx(L, '_', '-', True);
     ForceDirectories(DataDir);
-    SaveStringToFile(DataDir + '\settings.json', '{"Language":"' + ActiveLanguage + '"}', False);
+    SaveStringToFile(DataDir + '\settings.json', AnsiString('{"Language":"' + L + '"}'), False);
+  end;
+  if CurStep = ssPostInstall then
+  begin
+    D := ExpandConstant('{app}\update\');
+    if FindFirst(D + 'MaxaPC-Off-Setup-*.exe', R) then
+    try
+      repeat
+        if CompareText(R.Name, 'MaxaPC-Off-Setup-{#AppVersion}.exe') <> 0 then DeleteFile(D + R.Name);
+      until not FindNext(R);
+    finally
+      FindClose(R);
+    end;
   end;
 end;
 

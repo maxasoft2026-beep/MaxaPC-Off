@@ -24,6 +24,15 @@ internal static class Ui
         return p;
     }
 
+    public static ComboBox Menu<T>(IEnumerable<(T Value, string Text)> items, T current, Action<T> set)
+    {
+        var list = items.ToList(); var c = new ComboBox { Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
+        foreach (var x in list) c.Items.Add(x.Text);
+        c.SelectedIndex = list.FindIndex(x => Equals(x.Value, current));
+        c.SelectionChanged += (_, _) => { if (c.SelectedIndex >= 0) set(list[c.SelectedIndex].Value); };
+        return c;
+    }
+
     public static TextBox Number(int value, int min, int max, Action<int> set)
     {
         var b = new TextBox { Text = value.ToString(), Width = 70 };
@@ -35,7 +44,7 @@ internal static class Ui
     public static void Save(this Window w, string file)
     {
         var x = (FrameworkElement)w.Content; const double z = 1.5;
-        var bmp = new RenderTargetBitmap((int)(w.ActualWidth * z), (int)(w.ActualHeight * z), 96 * z, 96 * z, PixelFormats.Pbgra32);
+        var bmp = new RenderTargetBitmap((int)(x.ActualWidth * z), (int)(x.ActualHeight * z), 96 * z, 96 * z, PixelFormats.Pbgra32);
         bmp.Render(x); var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(bmp)); using var f = File.Create(file); e.Save(f);
     }
 }

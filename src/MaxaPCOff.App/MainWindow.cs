@@ -10,9 +10,9 @@ namespace MaxaPCOff.App;
 
 public sealed class MainWindow : Window
 {
-    private static readonly string[] Pages = ["home", "schedule", "exceptions", "history", "settings"];
+    private static readonly string[] Pages = ["home", "schedule", "exceptions", "history", "settings", "help"];
     private readonly App _a = App.Current;
-    private readonly StackPanel _nav = new() { Orientation = Orientation.Horizontal, Margin = new(20, 16, 12, 4) };
+    private readonly WrapPanel _nav = new() { Margin = new(20, 16, 12, 4) };
     private readonly Border _body = new(), _trial = new() { Background = new SolidColorBrush(Color.FromRgb(0x6B, 0x4A, 0x00)), Padding = new(20, 7, 20, 7) };
     private readonly Dial _dial = new() { MinHeight = 240 };
     private readonly TextBlock _note = Ui.Text("", 14, margin: new(0, 0, 0, 4)), _busy = Ui.Text("", 13, dim: true, margin: new(0, 0, 0, 14));
@@ -21,7 +21,7 @@ public sealed class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "MaxaPC-Off"; Width = 720; Height = 700; MinWidth = 640; MinHeight = 560; Background = Ui.Res("Bg"); WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        Title = "MaxaPC-Off"; Width = 780; Height = Math.Min(740, SystemParameters.WorkArea.Height - 16); MinWidth = 640; MinHeight = 560; Background = Ui.Res("Bg"); WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/app.ico"));
         var g = new DockPanel { Background = Background }; DockPanel.SetDock(_nav, Dock.Top); DockPanel.SetDock(_trial, Dock.Top);
         g.Children.Add(_nav); g.Children.Add(_trial); g.Children.Add(_body); Content = g;
@@ -37,7 +37,7 @@ public sealed class MainWindow : Window
         foreach (var p in Pages) { var r = new RadioButton { Content = Loc.T(p), GroupName = "nav", IsChecked = p == _page }; r.Click += (_, _) => Go(p); _nav.Children.Add(r); }
         _trial.Child = Ui.Text(Loc.T("trialbar"), 13);
         if (_page == "home") { _body.Child = Home(); Refresh(); return; }
-        var content = _page switch { "schedule" => Schedule(), "exceptions" => Exceptions(), "history" => History(), _ => SettingsPage() };
+        var content = _page switch { "schedule" => Schedule(), "exceptions" => Exceptions(), "history" => History(), "help" => Help(), _ => SettingsPage() };
         content.Margin = new(20, 12, 20, 12);
         _body.Child = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         Refresh();
@@ -88,7 +88,7 @@ public sealed class MainWindow : Window
         Button B(string t, Action? a) => Ui.Button(t, () => { w.Close(); if (a is not null) _a.Do(a); });
         var go = B(Loc.T("immediately"), () => _a.Engine.StartNow(DateTime.Now, false)); go.Background = Ui.Res("Red");
         var cancel = B(Loc.T("cancel"), null); cancel.IsCancel = true; cancel.IsDefault = true;
-        var p = Ui.Stack(Ui.Text(Loc.T("asknow"), 20, bold: true), Ui.Text(_a.Settings.Trial ? Loc.T("trialbar") : Loc.T("asknow2"), 14, true, margin: new(0, 6, 0, 16)),
+        var p = Ui.Stack(Ui.Text(Loc.T(_a.Settings.Action.ToString()) + "?", 20, bold: true), Ui.Text(_a.Settings.Trial ? Loc.T("trialbar") : Loc.T("asknow2"), 14, true, margin: new(0, 6, 0, 16)),
             Ui.Row(go, B(Loc.T("whendone"), () => _a.Engine.StartNow(DateTime.Now, true)), cancel));
         p.Margin = new(22, 18, 14, 12); w.Content = p; w.ShowDialog();
     }
@@ -110,7 +110,7 @@ public sealed class MainWindow : Window
             }
             box.LostKeyboardFocus += (_, _) => Take(); box.KeyDown += (_, k) => { if (k.Key == System.Windows.Input.Key.Enter) Take(); };
             var row = new DockPanel { Margin = new(0, 3, 0, 3) }; DockPanel.SetDock(box, Dock.Right); row.Children.Add(box);
-            row.Children.Add(Ui.Switch(Loc.T("d" + i), d.On, v => { d.On = v; _a.Changed(); })); list.Children.Add(row);
+            row.Children.Add(Ui.Switch(Loc.Day((DayOfWeek)i), d.On, v => { d.On = v; _a.Changed(); })); list.Children.Add(row);
         }
         list.Children.Add(error); p.Children.Add(Ui.Card(list));
         p.Children.Add(Ui.Row(Ui.Button(Loc.T("sched.all"), () => { foreach (var d in s.Days) d.Time = s.Days[1].Time; _a.Changed(); Build(); })));
@@ -123,7 +123,7 @@ public sealed class MainWindow : Window
         foreach (var id in Watchers.All)
         {
             var c = Ui.Switch("", s.IsWatched(id), v => { s.Watch[id] = v; _a.Changed(); });
-            c.Content = Ui.Stack(Ui.Text(Loc.T("w." + id)), Ui.Text(Loc.F("d." + id, s.NetworkMbit), 12.5, true)); list.Children.Add(c);
+            c.Content = Ui.Stack(Ui.Text(App.Name(id)), Ui.Text(Loc.F("d." + id, s.NetworkMbit), 12.5, true)); list.Children.Add(c);
         }
         p.Children.Add(Ui.Card(list));
 
@@ -161,10 +161,33 @@ public sealed class MainWindow : Window
         foreach (var h in _a.Store.History())
         {
             var detail = h.Kind is "waiting" or "limit" ? App.Names(h.Detail.Split(", ", StringSplitOptions.RemoveEmptyEntries)) : h.Kind is "acted" or "trial" ? Loc.T(h.Detail) : h.Detail;
-            var row = new DockPanel { Margin = new(0, 5, 0, 5) }; var t = Ui.Text(h.Time.ToString("dd.MM.yyyy  HH:mm"), 13, true); t.Width = 150; row.Children.Add(t); row.Children.Add(Ui.Text(Loc.F("h." + h.Kind, detail))); list.Children.Add(row);
+            var row = new DockPanel { Margin = new(0, 5, 0, 5) }; var t = Ui.Text(h.Time.ToString("dd.MM.yyyy  HH:mm"), 13, true); t.Width = 150; row.Children.Add(t); row.Children.Add(Ui.Text(h.Kind == "acted" ? detail : Loc.F("h." + h.Kind, detail))); list.Children.Add(row);
         }
         if (list.Children.Count == 0) list.Children.Add(Ui.Text(Loc.T("his.none"), 14, true));
         p.Children.Add(Ui.Card(list)); return p;
+    }
+
+    private Border Updates()
+    {
+        var result = Ui.Text(_a.Updater.Ready is { } r ? Loc.F("upd.ready", r.Version) : "", 13, true, margin: new(6, 0, 0, 8)); Button b = null!;
+        b = Ui.Button(Loc.T("upd.check"), async () =>
+        {
+            b.IsEnabled = false; result.Text = Loc.T("upd.busy");
+            var x = await _a.Updater.CheckAsync(true); b.IsEnabled = true;
+            result.Text = x == UpdateResult.Ready ? Loc.F("upd.ready", _a.Updater.Ready?.Version ?? "") : Loc.T(x == UpdateResult.UpToDate ? "upd.none" : x == UpdateResult.Busy ? "upd.busy" : "upd.fail");
+        });
+        return Ui.Card(Ui.Stack(Ui.Text(Loc.T("upd.t"), 16, bold: true), Ui.Text(Loc.T("upd.h"), 13, true, margin: new(0, 2, 0, 8)), Ui.Row(b, result)));
+    }
+
+    private static void Open(string part) =>
+        Process.Start(new ProcessStartInfo("https://maxasoft.app/" + (Loc.Language == "bg" ? "" : Loc.Language.ToLowerInvariant() + "/") + "windows/maxapc-off/" + part) { UseShellExecute = true })?.Dispose();
+
+    private static StackPanel Help()
+    {
+        var p = Ui.Stack(Ui.Text(Loc.T("help"), 21, bold: true, margin: new(0, 0, 0, 12)));
+        for (var i = 1; i <= 7; i++) p.Children.Add(Ui.Card(Ui.Stack(Ui.Text(Loc.T($"help.{i}t"), 16, bold: true, margin: new(0, 0, 0, 4)), Ui.Text(Loc.T($"help.{i}")))));
+        p.Children.Add(Ui.Row(Ui.Button(Loc.T("site"), () => Open("")), Ui.Button(Loc.T("donate"), () => Open("#donate"))));
+        return p;
     }
 
     private StackPanel SettingsPage()
@@ -174,7 +197,9 @@ public sealed class MainWindow : Window
             Ui.Card(Ui.Stack(Ui.Text(Loc.T("set.action"), 16, bold: true, margin: new(0, 0, 0, 8)), Ui.Choice(Enum.GetValues<PowerAction>().Select(x => (x, Loc.T(x.ToString()))), s.Action, x => { s.Action = x; _a.Changed(); }),
                 Line("set.warn", Ui.Number(s.WarnMinutes, 1, 60, x => { s.WarnMinutes = x; _a.Changed(); })), Line("set.snooze", Ui.Number(s.SnoozeMinutes, 5, 240, x => { s.SnoozeMinutes = x; _a.Changed(); })))),
             Ui.Card(Ui.Stack(Ui.Switch(Loc.T("set.auto"), App.Autostart, v => App.Autostart = v), Ui.Switch(Loc.T("set.trial"), s.Trial, v => { s.Trial = v; _a.Changed(); }), Ui.Switch(Loc.T("set.force"), s.ForceClose, v => { s.ForceClose = v; _a.Changed(); }))),
-            Ui.Card(Ui.Stack(Ui.Text(Loc.T("set.lang"), 16, bold: true, margin: new(0, 0, 0, 8)), Ui.Choice([("en", "English"), ("bg", "Български")], s.Language, l => { s.Language = Loc.Language = l; _a.Changed(); Build(); }))),
+            Ui.Card(Ui.Stack(Ui.Text(Loc.T("set.lang"), 16, bold: true, margin: new(0, 0, 0, 8)), Ui.Menu(Languages.All, s.Language, l => { s.Language = Loc.Language = l; _a.Changed(); Build(); }))),
+            Updates(),
+            Ui.Row(Ui.Button(Loc.T("site"), () => Open("")), Ui.Button(Loc.T("donate"), () => Open("#donate"))),
             Ui.Text("MaxaPC-Off " + typeof(App).Assembly.GetName().Version!.ToString(3) + " · MaxaSoft", 12.5, true));
     }
 }

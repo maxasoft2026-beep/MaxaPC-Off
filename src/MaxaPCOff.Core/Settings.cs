@@ -66,7 +66,7 @@ public sealed class Settings
         if (!(NetworkMbit >= 0.5 && NetworkMbit <= 1000)) NetworkMbit = 4;
         Watch ??= new(); Programs ??= new();
         Programs.RemoveAll(p => p is null || string.IsNullOrWhiteSpace(p.Process));
-        if (Language is not ("bg" or "en")) Language = "en";
+        if (!Languages.Known(Language)) Language = "en";
         return this;
     }
 }

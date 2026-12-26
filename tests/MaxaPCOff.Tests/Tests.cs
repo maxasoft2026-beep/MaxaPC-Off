@@ -176,6 +176,39 @@ public class OtherTests
         Directory.Delete(link); d.Delete(true); other.Delete(true);
     }
 
+    static readonly string I18n = Path.Combine(AppContext.BaseDirectory, "i18n");
+    static Dictionary<string, string> Texts(string c) => System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(I18n, c + ".json")))!;
+
+    [Fact] public void All_21_languages_are_complete()
+    {
+        var en = Texts("en"); Assert.Equal(21, Languages.All.Length); Assert.Equal(21, Directory.GetFiles(I18n, "*.json").Length);
+        static string Marks(string s) => string.Concat(System.Text.RegularExpressions.Regex.Matches(s, @"\{\d\}").Select(m => m.Value).Order());
+        foreach (var (code, _) in Languages.All)
+        {
+            var x = Texts(code); Assert.Equal(en.Keys.Order(), x.Keys.Order());
+            foreach (var (k, v) in x) { Assert.False(string.IsNullOrWhiteSpace(v), code + " " + k); Assert.True(Marks(en[k]) == Marks(v), code + " " + k); }
+        }
+    }
+
+    [Theory, InlineData("bg-BG", "bg"), InlineData("de-AT", "de"), InlineData("pt-BR", "pt-BR"), InlineData("pt-PT", "pt"), InlineData("zh-CN", "zh-CN"), InlineData("en-US", "en"), InlineData("uk-UA", "en"), InlineData("", "en")]
+    public void Language_of_Windows(string windows, string expected) => Assert.Equal(expected, Languages.For(System.Globalization.CultureInfo.GetCultureInfo(windows)));
+
+    [Fact] public void Update_signature_accepts_only_our_whole_file()
+    {
+        using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var pub = Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()); byte[] file = [1, 2, 3];
+        var sig = UpdatePackage.Sign(file, "1.2.3", key);
+        Assert.Null(UpdatePackage.Check(file, sig, [pub])); Assert.NotNull(UpdatePackage.Check(file, sig, UpdatePackage.TrustedKeys));
+        Assert.NotNull(UpdatePackage.Check([1, 2, 4], sig, [pub])); Assert.NotNull(UpdatePackage.Check([], sig, [pub])); Assert.NotNull(UpdatePackage.Check(file, null, [pub]));
+        Assert.NotNull(UpdatePackage.Check(file, sig with { Version = "1.2.4" }, [pub]));
+    }
+
+    [Fact] public void Update_only_to_a_newer_version()
+    {
+        const string j = """{"apps":{"MaxaPC-Off":{"version":"1.1.0","url":"https://x/a.exe","sha256":"","size":1}}}""";
+        Assert.NotNull(Updater.Parse(j, new(1, 0, 9))); Assert.Null(Updater.Parse(j, new(1, 1, 0))); Assert.Null(Updater.Parse(j.Replace("https", "http"), new(1, 0, 0))); Assert.Null(Updater.Parse("""{"apps":{}}""", new(1, 0, 0)));
+    }
+
     [Fact] public void Damaged_settings_fall_back_and_are_kept_aside()
     {
         var d = Directory.CreateTempSubdirectory(); var st = new Store(d.FullName);
