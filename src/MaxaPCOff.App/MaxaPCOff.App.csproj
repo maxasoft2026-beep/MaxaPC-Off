@@ -13,7 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Using Remove="System.Windows.Forms" /><Using Remove="System.Drawing" />
-    <Resource Include="app.ico" />
+    <Resource Include="app.ico" /><Resource Include="maxasoft-logo-128.png" />
     <EmbeddedResource Include="i18n\*.json" LogicalName="i18n.%(Filename).json" WithCulture="false" />
     <ProjectReference Include="..\MaxaPCOff.Core\MaxaPCOff.Core.csproj" />
   </ItemGroup>

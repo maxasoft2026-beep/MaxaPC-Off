@@ -217,6 +217,9 @@ public class OtherTests
         Assert.True(File.Exists(Path.Combine(d.FullName, "settings.json.damaged"))); d.Delete(true);
     }
 
+    [Fact] public void Choices_leave_out_windows_and_what_is_added() =>
+        Assert.Equal(["chrome", "Signal"], Watchers.Choices(["Signal", "svchost", "chrome", "Chrome", "notepad", "ApplicationFrameHost", "MaxaPC-Off"], [new CustomProgram { Process = "Notepad.exe" }]));
+
     [Fact] public void Process_table_sees_this_process_working()
     {
         var w = new Watchers(); string? err = null; w.Error = x => err = x;

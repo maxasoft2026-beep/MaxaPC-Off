@@ -54,6 +54,16 @@ public sealed class Watchers
         return busy;
     }
 
+    // Parts of Windows that also have a window. They are always open, so waiting for them would never end.
+    private static readonly string[] PartsOfWindows = ["ApplicationFrameHost", "TextInputHost", "SystemSettings", "svchost", "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost", "LockApp", "MaxaPC-Off"];
+
+    /// <summary>The programs offered in "Choose…": what is open now, without parts of Windows and what is already added.</summary>
+    public static List<string> Choices(IEnumerable<string> open, IEnumerable<CustomProgram> added)
+    {
+        var not = added.Select(p => CleanName(p.Process)).Concat(PartsOfWindows).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return open.Where(n => !not.Contains(n)).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     public static string CleanName(string name)
     {
         name = Path.GetFileName(name.Trim().Trim('"'));

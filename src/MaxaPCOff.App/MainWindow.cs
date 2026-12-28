@@ -17,7 +17,7 @@ public sealed class MainWindow : Window
     private readonly Dial _dial = new() { MinHeight = 240 };
     private readonly TextBlock _note = Ui.Text("", 14, margin: new(0, 0, 0, 4)), _busy = Ui.Text("", 13, dim: true, margin: new(0, 0, 0, 14));
     private Button _snooze = null!, _skip = null!, _now = null!;
-    private string _page = "home";
+    private string _page = "home", _shown = "";
 
     public MainWindow()
     {
@@ -36,10 +36,13 @@ public sealed class MainWindow : Window
         _nav.Children.Clear();
         foreach (var p in Pages) { var r = new RadioButton { Content = Loc.T(p), GroupName = "nav", IsChecked = p == _page }; r.Click += (_, _) => Go(p); _nav.Children.Add(r); }
         _trial.Child = Ui.Text(Loc.T("trialbar"), 13);
-        if (_page == "home") { _body.Child = Home(); Refresh(); return; }
+        if (_page == "home") { _body.Child = Home(); _shown = _page; Refresh(); return; }
         var content = _page switch { "schedule" => Schedule(), "exceptions" => Exceptions(), "history" => History(), "help" => Help(), _ => SettingsPage() };
         content.Margin = new(20, 12, 20, 12);
-        _body.Child = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        // The same page is only drawn again: stay at the same place, so that what was just added is seen.
+        var at = _shown == _page && _body.Child is ScrollViewer old ? old.VerticalOffset : 0;
+        var view = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        _body.Child = view; _shown = _page; view.ScrollToVerticalOffset(at);
         Refresh();
     }
 
@@ -136,11 +139,12 @@ public sealed class MainWindow : Window
         }
         var name = new TextBox { Width = 220, Margin = new(0, 0, 8, 8) };
         void Add(string n) { n = Watchers.CleanName(n); if (n.Length == 0 || s.Programs.Any(q => q.Process.Equals(n, StringComparison.OrdinalIgnoreCase))) return; s.Programs.Add(new() { Process = n }); _a.Changed(); Build(); }
+        name.KeyDown += (_, k) => { if (k.Key == System.Windows.Input.Key.Enter) Add(name.Text); };
         Button pick = null!;
         pick = Ui.Button(Loc.T("pick"), () =>
         {
             var m = new ContextMenu { PlacementTarget = pick, Placement = PlacementMode.Bottom, MaxHeight = 420 };
-            foreach (var n in Process.GetProcesses().Where(q => q.MainWindowHandle != 0).Select(q => q.ProcessName).Distinct().Where(n => n != "MaxaPC-Off").Order()) { var i = new MenuItem { Header = n.Replace("_", "__") }; i.Click += (_, _) => Add(n); m.Items.Add(i); }
+            foreach (var n in Watchers.Choices(Process.GetProcesses().Where(q => q.MainWindowHandle != 0).Select(q => q.ProcessName), s.Programs)) { var i = new MenuItem { Header = Ui.Text(n) }; System.Windows.Automation.AutomationProperties.SetName(i, n); i.Click += (_, _) => Add(n); m.Items.Add(i); }
             m.IsOpen = true;
         });
         own.Children.Add(Ui.Row(name, Ui.Button(Loc.T("add"), () => Add(name.Text)), pick)); p.Children.Add(Ui.Card(own));
@@ -187,6 +191,7 @@ public sealed class MainWindow : Window
         var p = Ui.Stack(Ui.Text(Loc.T("help"), 21, bold: true, margin: new(0, 0, 0, 12)));
         for (var i = 1; i <= 7; i++) p.Children.Add(Ui.Card(Ui.Stack(Ui.Text(Loc.T($"help.{i}t"), 16, bold: true, margin: new(0, 0, 0, 4)), Ui.Text(Loc.T($"help.{i}")))));
         p.Children.Add(Ui.Row(Ui.Button(Loc.T("site"), () => Open("")), Ui.Button(Loc.T("donate"), () => Open("#donate"))));
+        p.Children.Add(About());
         return p;
     }
 
@@ -200,6 +205,15 @@ public sealed class MainWindow : Window
             Ui.Card(Ui.Stack(Ui.Text(Loc.T("set.lang"), 16, bold: true, margin: new(0, 0, 0, 8)), Ui.Menu(Languages.All, s.Language, l => { s.Language = Loc.Language = l; _a.Changed(); Build(); }))),
             Updates(),
             Ui.Row(Ui.Button(Loc.T("site"), () => Open("")), Ui.Button(Loc.T("donate"), () => Open("#donate"))),
-            Ui.Text("MaxaPC-Off " + typeof(App).Assembly.GetName().Version!.ToString(3) + " · MaxaSoft", 12.5, true));
+            About());
+    }
+
+    private static StackPanel About()
+    {
+        var p = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 4, 0, 0) };
+        var logo = new Image { Source = BitmapFrame.Create(new Uri("pack://application:,,,/maxasoft-logo-128.png")), Width = 36, Height = 36, Margin = new(0, 0, 10, 0) };
+        RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
+        p.Children.Add(logo); p.Children.Add(Ui.Text("MaxaPC-Off " + typeof(App).Assembly.GetName().Version!.ToString(3) + " · MaxaSoft", 12.5, true));
+        return p;
     }
 }

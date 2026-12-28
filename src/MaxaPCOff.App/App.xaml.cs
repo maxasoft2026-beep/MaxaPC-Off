@@ -28,6 +28,8 @@ public partial class App : Application
         base.OnStartup(e);
         string? Arg(string n) { var i = Array.IndexOf(e.Args, n); return i >= 0 && i + 1 < e.Args.Length ? e.Args[i + 1] : null; }
         var data = Arg("--data");
+        // Used by the installer: asks the running program to close by itself.
+        if (e.Args.Contains("--exit")) { try { using var ev = EventWaitHandle.OpenExisting(@"Local\MaxaPC-Off.Exit"); ev.Set(); } catch (WaitHandleCannotBeOpenedException) { } Shutdown(); return; }
         _single = new Mutex(true, @"Local\MaxaPC-Off" + (data is null ? "" : data.GetHashCode()), out var first);
         if (!first && data is null) { try { using var ev = EventWaitHandle.OpenExisting(@"Local\MaxaPC-Off.Show"); ev.Set(); } catch (WaitHandleCannotBeOpenedException) { } Shutdown(); return; }
 
@@ -64,8 +66,9 @@ public partial class App : Application
         if (data is null)
         {
             var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\MaxaPC-Off.Show");
+            var exit = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\MaxaPC-Off.Exit");
             Updater.MarkStarted();
-            new Thread(() => { while (true) { show.WaitOne(); Dispatcher.BeginInvoke(() => ShowMain()); } }) { IsBackground = true }.Start();
+            new Thread(() => { while (WaitHandle.WaitAny([show, exit]) == 0) Dispatcher.BeginInvoke(() => ShowMain()); Dispatcher.BeginInvoke(Exit); }) { IsBackground = true }.Start();
         }
         if (Arg("--shot") is { } shot)
         {

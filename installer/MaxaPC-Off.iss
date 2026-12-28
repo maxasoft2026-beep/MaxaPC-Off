@@ -28,6 +28,8 @@ WizardStyle=modern
 ShowLanguageDialog=yes
 LanguageDetectionMethod=uilanguage
 CloseApplications=no
+; The logo of MaxaSoft, at the top right.
+WizardSmallImageFile=maxasoft-logo-128.png
 SetupIconFile=..\src\MaxaPCOff.App\app.ico
 UninstallDisplayIcon={app}\MaxaPC-Off.exe
 UninstallDisplayName=MaxaPC-Off
@@ -65,6 +67,9 @@ Filename: "{app}\MaxaPC-Off.exe"; Description: "{cm:StartApp}"; Flags: postinsta
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\update"
+; Downloaded updates and logs are ours; the settings and the history stay unless the user agrees.
+Type: filesandordirs; Name: "{localappdata}\MaxaPC-Off\update"
+Type: files; Name: "{localappdata}\MaxaPC-Off\errors.log"
 
 [Code]
 var
@@ -80,11 +85,44 @@ begin
   Result := ExpandConstant('{localappdata}\MaxaPC-Off');
 end;
 
+// The running copies from our folder. With Stop they are ended by force. Copies from other folders are not touched.
+function Running(const Stop: Boolean): Integer;
+var
+  Wmi, List, P: Variant;
+  I: Integer;
+begin
+  Result := 0;
+  try
+    Wmi := CreateOleObject('WbemScripting.SWbemLocator');
+    Wmi := Wmi.ConnectServer('.', 'root\cimv2');
+    List := Wmi.ExecQuery('SELECT * FROM Win32_Process WHERE Name = ''MaxaPC-Off.exe''');
+    for I := 0 to List.Count - 1 do begin
+      P := List.ItemIndex(I);
+      if not VarIsNull(P.ExecutablePath) then
+        if CompareText(P.ExecutablePath, ExpandConstant('{app}\MaxaPC-Off.exe')) = 0 then begin
+          Result := Result + 1;
+          if Stop then P.Terminate();
+        end;
+    end;
+  except
+    Log('Running: ' + GetExceptionMessage);
+  end;
+end;
+
+// First the program is asked to close (--exit, from 1.0.2); only if it does not, it is ended by force.
 procedure StopApp;
 var
-  Code: Integer;
+  Code, I: Integer;
+  V: Int64;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM MaxaPC-Off.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if Running(False) = 0 then Exit;
+  if GetPackedVersion(ExpandConstant('{app}\MaxaPC-Off.exe'), V) and (ComparePackedVersion(V, PackVersionComponents(1, 0, 2, 0)) >= 0) then
+    for I := 0 to 19 do begin
+      if I mod 6 = 0 then Exec(ExpandConstant('{app}\MaxaPC-Off.exe'), '--exit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+      Sleep(500);
+      if Running(False) = 0 then Break;
+    end;
+  if Running(True) > 0 then Log('Stopped by force');
   Sleep(500);
 end;
 
